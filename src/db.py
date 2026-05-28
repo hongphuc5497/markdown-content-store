@@ -1,0 +1,22 @@
+"""Supabase client singleton with dotenv support."""
+
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+from supabase import Client, create_client
+
+_env_path = Path(__file__).resolve().parents[1] / ".env"
+load_dotenv(_env_path)
+
+_client: Client | None = None
+
+
+def get_client() -> Client:
+    """Return a singleton Supabase client, initializing on first call."""
+    global _client
+    if _client is None:
+        url = os.environ["SUPABASE_URL"]
+        key = os.environ["SUPABASE_SERVICE_KEY"]
+        _client = create_client(url, key)
+    return _client
