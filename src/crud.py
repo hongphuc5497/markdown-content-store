@@ -64,7 +64,9 @@ def list_posts(
     order: str = "created_at.desc",
 ) -> list[dict[str, Any]]:
     """List posts, optionally filtered by status."""
-    query = get_client().table("posts").select("*").order(order).limit(limit).offset(offset)
+    col, _, direction = order.partition(".")
+    desc = direction == "desc"
+    query = get_client().table("posts").select("*").order(col, desc=desc).limit(limit).offset(offset)
     if status:
         query = query.eq("status", status)
     result: APIResponse = query.execute()
@@ -77,26 +79,25 @@ def search_posts(query: str, limit: int = 10) -> list[dict[str, Any]]:
         get_client()
         .table("posts")
         .select("*")
-        .text_search("title", query, config="english")
-        .limit(limit)
+        .text_search("title", query)
         .execute()
     )
+    data = (result.data or [])[:limit]
     # Also try markdown match if title search returns few results
     if len(result.data or []) < limit:
         result2: APIResponse = (
             get_client()
             .table("posts")
             .select("*")
-            .text_search("markdown", query, config="english")
-            .limit(limit)
+            .text_search("markdown", query)
             .execute()
         )
         seen = {r["id"] for r in (result.data or [])}
-        for row in result2.data or []:
+        for row in (result2.data or []):
             if row["id"] not in seen:
-                result.data.append(row)
+                data.append(row)
 
-    return result.data[:limit]
+    return data[:limit]
 
 
 # ── Update ──────────────────────────────────────────────────────────────
