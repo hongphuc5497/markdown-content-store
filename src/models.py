@@ -91,20 +91,7 @@ CREATE TRIGGER trg_posts_auto_slug
 
 
 def migrate():
-    """Create tables and indexes. Idempotent — safe to run multiple times."""
-    supabase = get_client()
-    # Split on semicolons and execute each statement
-    for stmt in SCHEMA_SQL.split(";\n"):
-        stmt = stmt.strip()
-        if not stmt or stmt.startswith("--"):
-            continue
-        try:
-            supabase.rpc("", {}).execute()  # no direct SQL — use PostgREST RPC
-        except Exception:
-            pass
-
-    # Fallback: create table via REST if RPC unavailable
-    # We'll use the simpler approach — create table directly
+    """Print the SQL to create tables and indexes."""
     print("Schema migration requires running the SQL in Supabase Dashboard → SQL Editor.")
     print("Or use: supabase db push (if using Supabase CLI)")
     print("\nPaste this SQL:\n")

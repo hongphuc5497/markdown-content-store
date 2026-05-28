@@ -102,13 +102,23 @@ def search_posts(query: str, limit: int = 10) -> list[dict[str, Any]]:
 
 # ── Update ──────────────────────────────────────────────────────────────
 
+_ALLOWED_FIELDS = {
+    "title", "markdown", "slug", "hero_image",
+    "status", "published_url", "tags",
+}
+
 
 def update_post(post_id: str, **fields) -> dict[str, Any] | None:
-    """Update post fields. Handles tags auto-serialization."""
-    if "tags" in fields and isinstance(fields["tags"], list):
-        fields["tags"] = json.dumps(fields["tags"])
+    """Update post fields. Handles tags auto-serialization.
+    
+    Only safe fields are passed through — id, created_at, and
+    other system columns cannot be modified via this function.
+    """
+    safe = {k: v for k, v in fields.items() if k in _ALLOWED_FIELDS}
+    if "tags" in safe and isinstance(safe["tags"], list):
+        safe["tags"] = json.dumps(safe["tags"])
     result: APIResponse = (
-        get_client().table("posts").update(fields).eq("id", post_id).execute()
+        get_client().table("posts").update(safe).eq("id", post_id).execute()
     )
     return result.data[0] if result.data else None
 
@@ -141,7 +151,10 @@ def upsert_by_slug(
     """Insert or update a post by slug (idempotent for publish pipelines)."""
     existing = get_post_by_slug(slug)
     if existing:
-        data = {"title": title, "markdown": markdown, **kwargs}
+        data = {"title": title, "markdown": markdown}
+        for k, v in kwargs.items():
+            if k in _ALLOWED_FIELDS:
+                data[k] = v
         if "tags" in data and isinstance(data["tags"], list):
             data["tags"] = json.dumps(data["tags"])
         result: APIResponse = (
@@ -161,7 +174,9 @@ def export_all_markdown(output_dir: str = "posts") -> int:
     posts = list_posts(limit=1000)
     for post in posts:
         slug = post["slug"] or post["id"]
-        filepath = dir_path / f"{slug}.md"
+        # Sanitize: prevent path traversal
+        safe_slug = slug.replace("/", "-").replace("..", "")
+        filepath = dir_path / f"{safe_slug}.md"
 
         # Prepend frontmatter
         frontmatter = f"---\ntitle: {post['title']}\nslug: {slug}\nstatus: {post['status']}\n---\n\n"
