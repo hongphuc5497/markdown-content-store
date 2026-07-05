@@ -9,3 +9,6 @@ __pycache__/
 # Local markdown backups
 posts/*.md
 !posts/.gitkeep
+
+# Agent Ops runtime directory (managed by agent-ops init).
+.ai/
