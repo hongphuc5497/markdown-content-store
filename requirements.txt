@@ -1,2 +1,2 @@
-supabase
-python-dotenv
+supabase>=2.34.3,<3
+python-dotenv>=1.2.4,<2
