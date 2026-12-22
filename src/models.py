@@ -2,7 +2,7 @@
 
 Run once after setting up Supabase:
 
-    python src/models.py
+    python -m src.models
 
 Creates the `posts` table with full-text search capabilities.
 """
