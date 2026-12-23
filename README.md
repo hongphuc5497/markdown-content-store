@@ -16,7 +16,7 @@ pip install -r requirements.txt -c constraints.txt
 cp .env.example .env
 
 # 4. Initialize database schema
-python src/models.py
+python scripts/migrate_schema.py
 
 # 5. Start using
 python src/crud.py
@@ -31,35 +31,51 @@ markdown-content-store/
 │   ├── models.py       # Schema definition + migration runner
 │   └── crud.py         # Create, read, update, delete, search
 ├── scripts/
-│   ├── migrate.py      # Import existing posts from filesystem
-│   └── backup.py       # Export posts to local markdown files
+│   ├── import_posts.py    # Import existing markdown files into Supabase
+│   ├── migrate_schema.py  # SQL migration runner
+│   ├── backup.py          # Export posts to local markdown files
+│   ├── schema.sql         # Full schema, paste into the Supabase SQL Editor
+│   └── migrate-to-published-urls.sql  # One-off: posts.published_url -> published_urls table
+├── supabase/migrations/   # Supabase CLI migrations
+├── docs/                  # Supported integrations
 ├── posts/              # Local markdown backup (gitignored)
 ├── .env.example
 └── README.md
 ```
 
 ## Schema
-
 ```sql
 posts (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   title       text NOT NULL,
-  slug        text UNIQUE,
+  slug        text UNIQUE,            -- auto-generated from title when empty
   markdown    text NOT NULL,
   hero_image  text,
-  status      text DEFAULT 'draft',
-  published_url text,
-  tags        jsonb DEFAULT '[]',
-  created_at  timestamptz DEFAULT now(),
-  updated_at  timestamptz DEFAULT now()
+  status      text NOT NULL DEFAULT 'draft'
+              CHECK (status IN ('draft', 'published', 'archived')),
+  tags        jsonb NOT NULL DEFAULT '[]',
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()   -- maintained by trigger
+)
+
+published_urls (                      -- one row per post and platform
+  id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  post_id      uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  platform     text NOT NULL CHECK (platform <> ''),
+  url          text NOT NULL,
+  published_at timestamptz DEFAULT now(),
+  UNIQUE (post_id, platform)
 )
 ```
+
+The single `posts.published_url` column was replaced by `published_urls`;
+existing data is moved by `scripts/migrate-to-published-urls.sql`.
 
 ## Quick Start (Python)
 
 ```python
 from src.db import get_client
-from src.crud import create_post, list_posts, get_post_by_slug
+from src.crud import create_post, list_posts, get_post_by_slug, search_posts
 
 supabase = get_client()
 
