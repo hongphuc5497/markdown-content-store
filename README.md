@@ -7,8 +7,8 @@ Cloud database for storing and managing markdown blog posts. Built on **Supabase
 ```bash
 # 1. Clone and install
 cd ~/repos/markdown-content-store
-python3.11 -m venv .venv && source .venv/bin/activate
-pip install supabase python-dotenv
+python3.12 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt -c constraints.txt
 
 # 2. Create Supabase project at https://supabase.com → New Project
 
